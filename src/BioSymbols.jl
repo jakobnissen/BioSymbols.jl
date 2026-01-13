@@ -4,28 +4,14 @@
 # Types representing Biological Symbols.
 #
 # This file is a part of the BioJulia ecosystem.
-# License is MIT: https://github.com/BioJulia/NucleicAcids.jl/blob/master/LICENSE.md
-
-__precompile__()
+# License is MIT: https://github.com/BioJulia/BioSymbols.jl/blob/master/LICENSE.md
 
 """
-A package to define types for amino acids and nucleic acids and to perform operations on these types.
-For more information see:
-- Amino Acid Symbols: https://github.com/BioJulia/BioSymbols.jl/blob/master/docs/src/aminoacids.md
-- Nucleic Acid Symbols: https://github.com/BioJulia/BioSymbols.jl/blob/master/docs/src/nucleicacids.md
-- Creating Sequences: https://github.com/BioJulia/BioSymbols.jl/blob/master/docs/src/sequences.md
+BioSymbols provide the abstract `BioSymbol` type, and the concrete subtypes
+`DNA`, `RNA` and `AminoAcid`.
 
-Functions:
-- `alphabet`
-- `compatbits`
-- `gap`
-- `isGC`
-- `isambiguous`
-- `iscertain`
-- `iscompatible`
-- `isgap`
-- `ispurine`
-- `ispyrimidine`
+BioSymbols is usually used through the BioSequence.jl package, but may also
+be useful on its own.
 """
 module BioSymbols
 
@@ -54,8 +40,6 @@ export
     DNA_B,
     DNA_N,
     DNA_Gap,
-    ACGT,
-    ACGTN,
     RNA_A,
     RNA_C,
     RNA_G,
@@ -72,8 +56,6 @@ export
     RNA_B,
     RNA_N,
     RNA_Gap,
-    ACGU,
-    ACGUN,
     AA_A,
     AA_R,
     AA_N,
@@ -114,44 +96,26 @@ export
     complement,
     iscompatible,
     compatbits,
-    alphabet,
-    encoded_data,
-    encode,
     stringbyte
 
 
 """
-The BioSymbol type is an abstract type that represents
-any kind of biological symbol that may appear in data
-such as biological sequences, SNP datasets and more.
+    abstract type BioSymbol
 
-Every abstract or concrete subtype of BioSymbol is
-expected to have the following methods defined:
+A `BioSymbol` represents a biological molecule such as a nucleotide or
+an amino acid.
 
-`isterm`
-`bytemask`
-`prefix`
-`type_text`
-
+See also: [`DNA`](@ref), [`RNA`](@ref), [`AminoAcid`](@ref)
 """
 abstract type BioSymbol end
-
-encoded_data(x::BioSymbol) = reinterpret(encoded_data_eltype(typeof(x)), x)
-function encode(::Type{T}, x) where T <: BioSymbol
-    return reinterpret(T, convert(encoded_data_eltype(T), x))
-end
 
 # Enable broadcasting
 Base.broadcastable(x::BioSymbol) = (x,)
 
-include("nucleicacid.jl")
-include("aminoacid.jl")
-
-# Less efficient fallback. Should only be called for symbols of AsciiAlphabet
 """
 	stringbyte(::BioSymbol)::UInt8
 
-For biosymbol types that can be represented as ASCII characters, `stringbyte(x)`
+For `BioSymbol` types that can be represented as ASCII characters, `stringbyte(x)`
 returns the printable ASCII byte that represents the character in a string.
 
 # Examples
@@ -165,111 +129,41 @@ true
 """
 function stringbyte end
 
-# Create a lookup table from biosymbol to the UInt8 for the character that would
-# represent it in a string, e.g. DNA_G -> UInt8('G')
-for alphabettype in ("DNA", "RNA", "AminoAcid")
-    tablename = Symbol(uppercase(alphabettype), "_TO_BYTE")
-    typ = Symbol(alphabettype)
-    @eval begin
-        const $(tablename) = let
-            alph = alphabet($(typ))
-            bytes = zeros(UInt8, length(alph))
-            @inbounds for letter in alph
-                bytes[reinterpret(UInt8, letter) + 1] = UInt8(Char(letter))
-            end
-            Tuple(bytes)
-        end
-        stringbyte(x::$(typ)) = @inbounds $(tablename)[reinterpret(UInt8, x) + 1]
-    end
-end
-
 """
-    isgap(symbol::BioSymbol)
+    isgap(symbol::BioSymbol)::Bool
 
 Test if `symbol` is a gap.
-"""
-isgap(symbol::BioSymbol) = symbol === gap(typeof(symbol))
 
-"""
-    gap(::Type{T})::T
-
-Return the gap (indel) representation of `T`.
-By default, `gap` is defined for `DNA`, `RNA`, `AminoAcid` and `Char`.
+See also: [`gap`](@ref)
 
 # Examples
-```julia
-julia> gap(RNA)
-RNA_Gap
+```jldoctest
+julia> isgap(DNA_A)
+false
 
-julia> gap(Char)
-'-': ASCII/Unicode U+002D (category Pd: Punctuation, dash)
+isgap(RNA_Gap)
+true
 ```
 """
-function gap end
-
-gap(::Type{Char}) = '-'
-
-# Arithmetic and Order
-# --------------------
-
-# These methods are necessary when deriving some algorithims
-# like iteration, sort, comparison, and so on.
-Base.isless(x::S, y::S) where S <: BioSymbol = isless(encoded_data(x), encoded_data(y))
-
-@inline function Base.count_ones(symbol::BioSymbol)
-    return count_ones(encoded_data(symbol))
-end
-
-@inline function Base.trailing_zeros(symbol::BioSymbol)
-    return trailing_zeros(encoded_data(symbol))
-end
-
-# Printing BioSymbols
-# -------------------
-
-function suffix(symbol::BioSymbol)
-    if isterm(symbol)
-        return "_Term"
-    end
-    if isgap(symbol)
-        return "_Gap"
-    end
-    return string('_', convert(Char, symbol))
-end
-
-function Base.show(io::IO, symbol::BioSymbol)
-    if isvalid(symbol)
-        write(io, prefix(symbol), suffix(symbol))
-    else
-        write(io, "Invalid ", type_text(symbol))
-    end
-    return nothing
-end
-
-function Base.print(io::IO, symbol::BioSymbol)
-    if !isvalid(symbol)
-        throw(ArgumentError("Invalid $(type_text(symbol))"))
-    end
-    write(io, convert(Char, symbol))
-    return nothing
-end
-
-Base.write(io::IO, symbol::BioSymbol) = write(io, encoded_data(symbol))
-Base.read(io::IO, ::Type{T}) where T<:BioSymbol = encode(T, read(io, encoded_data_eltype(T)))
+function isgap end
 
 """
     iscompatible(x::S, y::S) where S <: BioSymbol
 
 Test if `x` and `y` are compatible with each other.
 
-Examples
---------
+Two `BioSymbol`s are compatible if the intersection of the possible
+unambiguous symbols they represent is nonempty.
+
+See also: [`compatbits`](@ref)
+
+# Examples
 
 ```jldoctest
 julia> iscompatible(AA_A, AA_R)
 false
 
-julia> iscompatible(AA_A, AA_X)
+julia> iscompatible(AA_A, AA_X) # AA_X can be AA_A
 true
 
 julia> iscompatible(DNA_A, DNA_A)
@@ -280,20 +174,63 @@ true
 
 julia> iscompatible(DNA_C, DNA_R)  # DNA_R (A or G) cannot be DNA_C
 false
-
 ```
 """
-@inline function iscompatible(x::S, y::S) where S <: BioSymbol
-    return compatbits(x) & compatbits(y) != 0
+function iscompatible(x::S, y::S) where {S <: BioSymbol}
+    return !iszero(compatbits(x) & compatbits(y))
 end
+
+"""
+    compatbits(x::BioSymbol)::Unsigned
+
+Return a bitmask for `x` that represents the possible unambiguous biosymbols
+compatible with `x`.
+
+For `DNA`, `RNA` and `AminoAcid`, the `n`'th bit (zero-based, from LSB)
+represents the compatibility with `reinterpret(typeof(x), UInt8(n))`.
+
+See also: [`iscompatible`](@ref)
+
+# Examples
+```
+julia> u1 = compatbits(AA_I); u2 = compatbits(AA_J);
+
+julia> iszero(u1 & u2)
+false
+
+julia> iszero(u1 & compatbits(AA_X))
+false
+
+julia> iszero(u1 & compatbits(AA_C))
+true
+```
+"""
+
+"""
+    gap(::Type{S})::S where {S <: BioSymbol}
+
+Return the gap representation of `S`.
+By default, `gap` is defined for `DNA`, `RNA`, and `AminoAcid`.
+
+# Examples
+```julia
+julia> gap(RNA)
+RNA_Gap
+
+julia> gap(AminoAcid)
+AA_Gap
+```
+"""
+function gap end
 
 # This function needs to be generated, because it looks the objectid of
 # the type of x up at compile time.
 @generated function Base.hash(x::BioSymbol, h::UInt)
     # This actually looks up the hash of the TYPE of x, not of x
-    :(hash(encoded_data(x), h ⊻ $(hash(x))))
+    return :(hash(reinterpret(UInt8, x), h ⊻ $(hash(x))))
 end
 
-include("workload.jl")
+include("nucleicacid.jl")
+include("aminoacid.jl")
 
 end

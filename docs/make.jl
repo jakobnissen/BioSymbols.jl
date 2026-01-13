@@ -11,11 +11,13 @@ makedocs(
         #"References" => "references.md",
         "Library" => [
             "Public" => "lib/public.md",
-            hide("Internals" => "lib/internals.md", [
-                "lib/internals/conversion-tables.md",
-                "lib/internals/nucleic-acid-encoding.md"
-            ])
-        ]
+            hide(
+                "Internals" => "lib/internals.md", [
+                    "lib/internals/conversion-tables.md",
+                    "lib/internals/nucleic-acid-encoding.md",
+                ]
+            ),
+        ],
     ],
     authors = "Ben J. Ward, The BioJulia Organisation and other contributors."
 )

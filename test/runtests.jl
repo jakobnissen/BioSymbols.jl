@@ -1,4 +1,3 @@
-
 using BioSymbols
 
 using Test
@@ -54,49 +53,49 @@ end
 
             @testset "DNA conversions to UInt8" begin
                 @test encoded_data(DNA_Gap) === 0b0000
-                @test encoded_data(DNA_A)   === 0b0001
-                @test encoded_data(DNA_C)   === 0b0010
-                @test encoded_data(DNA_M)   === 0b0011
-                @test encoded_data(DNA_G)   === 0b0100
-                @test encoded_data(DNA_R)   === 0b0101
-                @test encoded_data(DNA_S)   === 0b0110
-                @test encoded_data(DNA_V)   === 0b0111
-                @test encoded_data(DNA_T)   === 0b1000
-                @test encoded_data(DNA_W)   === 0b1001
-                @test encoded_data(DNA_Y)   === 0b1010
-                @test encoded_data(DNA_H)   === 0b1011
-                @test encoded_data(DNA_K)   === 0b1100
-                @test encoded_data(DNA_D)   === 0b1101
-                @test encoded_data(DNA_B)   === 0b1110
-                @test encoded_data(DNA_N)   === 0b1111
+                @test encoded_data(DNA_A) === 0b0001
+                @test encoded_data(DNA_C) === 0b0010
+                @test encoded_data(DNA_M) === 0b0011
+                @test encoded_data(DNA_G) === 0b0100
+                @test encoded_data(DNA_R) === 0b0101
+                @test encoded_data(DNA_S) === 0b0110
+                @test encoded_data(DNA_V) === 0b0111
+                @test encoded_data(DNA_T) === 0b1000
+                @test encoded_data(DNA_W) === 0b1001
+                @test encoded_data(DNA_Y) === 0b1010
+                @test encoded_data(DNA_H) === 0b1011
+                @test encoded_data(DNA_K) === 0b1100
+                @test encoded_data(DNA_D) === 0b1101
+                @test encoded_data(DNA_B) === 0b1110
+                @test encoded_data(DNA_N) === 0b1111
             end
 
             @testset "RNA conversions to UInt8" begin
                 @test encoded_data(RNA_Gap) === 0b0000
-                @test encoded_data(RNA_A)   === 0b0001
-                @test encoded_data(RNA_C)   === 0b0010
-                @test encoded_data(RNA_M)   === 0b0011
-                @test encoded_data(RNA_G)   === 0b0100
-                @test encoded_data(RNA_R)   === 0b0101
-                @test encoded_data(RNA_S)   === 0b0110
-                @test encoded_data(RNA_V)   === 0b0111
-                @test encoded_data(RNA_U)   === 0b1000
-                @test encoded_data(RNA_W)   === 0b1001
-                @test encoded_data(RNA_Y)   === 0b1010
-                @test encoded_data(RNA_H)   === 0b1011
-                @test encoded_data(RNA_K)   === 0b1100
-                @test encoded_data(RNA_D)   === 0b1101
-                @test encoded_data(RNA_B)   === 0b1110
-                @test encoded_data(RNA_N)   === 0b1111
+                @test encoded_data(RNA_A) === 0b0001
+                @test encoded_data(RNA_C) === 0b0010
+                @test encoded_data(RNA_M) === 0b0011
+                @test encoded_data(RNA_G) === 0b0100
+                @test encoded_data(RNA_R) === 0b0101
+                @test encoded_data(RNA_S) === 0b0110
+                @test encoded_data(RNA_V) === 0b0111
+                @test encoded_data(RNA_U) === 0b1000
+                @test encoded_data(RNA_W) === 0b1001
+                @test encoded_data(RNA_Y) === 0b1010
+                @test encoded_data(RNA_H) === 0b1011
+                @test encoded_data(RNA_K) === 0b1100
+                @test encoded_data(RNA_D) === 0b1101
+                @test encoded_data(RNA_B) === 0b1110
+                @test encoded_data(RNA_N) === 0b1111
             end
 
-        	@testset "stringbyte" begin
-        		for T in (DNA, RNA)
-	        		@test all(alphabet(DNA)) do i
-	        			UInt8(Char(i)) == stringbyte(i)
-	  	      		end
-	        	end
-        	end
+            @testset "stringbyte" begin
+                for T in (DNA, RNA)
+                    @test all(alphabet(DNA)) do i
+                        UInt8(Char(i)) == stringbyte(i)
+                    end
+                end
+            end
         end
 
         @testset "Char" begin
@@ -138,11 +137,13 @@ end
         end
 
         @testset "Nucleic acid types" begin
-            fromto = [(DNA_Gap, RNA_Gap), (DNA_A, RNA_A), (DNA_C, RNA_C),
-                      (DNA_M, RNA_M), (DNA_G, RNA_G), (DNA_R, RNA_R),
-                      (DNA_S, RNA_S), (DNA_V, RNA_V), (DNA_T, RNA_U),
-                      (DNA_W, RNA_W), (DNA_Y, RNA_Y), (DNA_H, RNA_H),
-                      (DNA_K, RNA_K), (DNA_D, RNA_D), (DNA_B, RNA_B), (DNA_N, RNA_N)]
+            fromto = [
+                (DNA_Gap, RNA_Gap), (DNA_A, RNA_A), (DNA_C, RNA_C),
+                (DNA_M, RNA_M), (DNA_G, RNA_G), (DNA_R, RNA_R),
+                (DNA_S, RNA_S), (DNA_V, RNA_V), (DNA_T, RNA_U),
+                (DNA_W, RNA_W), (DNA_Y, RNA_Y), (DNA_H, RNA_H),
+                (DNA_K, RNA_K), (DNA_D, RNA_D), (DNA_B, RNA_B), (DNA_N, RNA_N),
+            ]
 
             for (from, to) in fromto
                 @test convert(RNA, from) === RNA(from) === to
@@ -240,9 +241,9 @@ end
 
     @testset "complement" begin
         for (a, b) in zip(
-            "-ACMGRSVTWYHKDBN",
-            "-TGKCYSBAWRDMHVN"
-        )
+                "-ACMGRSVTWYHKDBN",
+                "-TGKCYSBAWRDMHVN"
+            )
             da, db = DNA(a), DNA(b)
             for (i, j) in ((da, db), (RNA(da), RNA(db)))
 
@@ -255,7 +256,7 @@ end
     @testset "Logic operations and Order" begin
         @testset "DNA" begin
             @test ~DNA_Gap === DNA_N
-            @test ~DNA_N   === DNA_Gap
+            @test ~DNA_N === DNA_Gap
             @test DNA_A | DNA_C === DNA_M
             @test DNA_A & DNA_C === DNA_Gap
             @test_throws Exception DNA_A & RNA_A
@@ -267,11 +268,14 @@ end
             @test trailing_zeros(DNA_G) === 2
             @test trailing_zeros(DNA_T) === 3
             @test gap(DNA) === DNA_Gap
-            @test collect(alphabet(DNA)) == sort([
-                DNA_A, DNA_C, DNA_G, DNA_T,
-                DNA_M, DNA_R, DNA_W, DNA_S,
-                DNA_Y, DNA_K, DNA_V, DNA_H,
-                DNA_D, DNA_B, DNA_N, DNA_Gap])
+            @test collect(alphabet(DNA)) == sort(
+                [
+                    DNA_A, DNA_C, DNA_G, DNA_T,
+                    DNA_M, DNA_R, DNA_W, DNA_S,
+                    DNA_Y, DNA_K, DNA_V, DNA_H,
+                    DNA_D, DNA_B, DNA_N, DNA_Gap,
+                ]
+            )
         end
         @testset "RNA" begin
             @test RNA_Gap < RNA_A < RNA_C < RNA_G < RNA_U < RNA_N
@@ -281,20 +285,23 @@ end
             @test trailing_zeros(RNA_G) === 2
             @test trailing_zeros(RNA_U) === 3
             @test gap(RNA) === RNA_Gap
-            @test collect(alphabet(RNA)) == sort([
-                RNA_A, RNA_C, RNA_G, RNA_U,
-                RNA_M, RNA_R, RNA_W, RNA_S,
-                RNA_Y, RNA_K, RNA_V, RNA_H,
-                RNA_D, RNA_B, RNA_N, RNA_Gap])
+            @test collect(alphabet(RNA)) == sort(
+                [
+                    RNA_A, RNA_C, RNA_G, RNA_U,
+                    RNA_M, RNA_R, RNA_W, RNA_S,
+                    RNA_Y, RNA_K, RNA_V, RNA_H,
+                    RNA_D, RNA_B, RNA_N, RNA_Gap,
+                ]
+            )
         end
     end
 
     @testset "Broadcasting" begin
-    	v = DNA[DNA_A, DNA_C, DNA_G, DNA_C]
-    	v[2:3] .= DNA_A
-    	@test v == [DNA_A, DNA_A, DNA_A, DNA_C]
-    	v .= DNA_T
-    	@test v == fill(DNA_T, 4)
+        v = DNA[DNA_A, DNA_C, DNA_G, DNA_C]
+        v[2:3] .= DNA_A
+        @test v == [DNA_A, DNA_A, DNA_A, DNA_C]
+        v .= DNA_T
+        @test v == fill(DNA_T, 4)
     end
 
     @testset "Show DNA" begin
@@ -396,12 +403,13 @@ end
         @test BioSymbols.bytemask(AA_A) === 0b11111
 
         for (int, aa) in [
-            (0x00, AA_A), (0x01, AA_R), (0x02, AA_N), (0x03, AA_D), (0x04, AA_C),
-            (0x05, AA_Q), (0x06, AA_E), (0x07, AA_G), (0x08, AA_H), (0x09, AA_I),
-            (0x0a, AA_L), (0x0b, AA_K), (0x0c, AA_M), (0x0d, AA_F), (0x0e, AA_P),
-            (0x0f, AA_S), (0x10, AA_T), (0x11, AA_W), (0x12, AA_Y), (0x13, AA_V),
-            (0x14, AA_O), (0x15, AA_U), (0x16, AA_B), (0x17, AA_J), (0x18, AA_Z),
-            (0x19, AA_X), (0x1a, AA_Term), (0x1b, AA_Gap)]
+                (0x00, AA_A), (0x01, AA_R), (0x02, AA_N), (0x03, AA_D), (0x04, AA_C),
+                (0x05, AA_Q), (0x06, AA_E), (0x07, AA_G), (0x08, AA_H), (0x09, AA_I),
+                (0x0a, AA_L), (0x0b, AA_K), (0x0c, AA_M), (0x0d, AA_F), (0x0e, AA_P),
+                (0x0f, AA_S), (0x10, AA_T), (0x11, AA_W), (0x12, AA_Y), (0x13, AA_V),
+                (0x14, AA_O), (0x15, AA_U), (0x16, AA_B), (0x17, AA_J), (0x18, AA_Z),
+                (0x19, AA_X), (0x1a, AA_Term), (0x1b, AA_Gap),
+            ]
             @test encode(AminoAcid, int) === aa
         end
 
@@ -414,7 +422,8 @@ end
                 ('L', AA_L), ('K', AA_K), ('M', AA_M), ('F', AA_F), ('P', AA_P),
                 ('S', AA_S), ('T', AA_T), ('W', AA_W), ('Y', AA_Y), ('V', AA_V),
                 ('O', AA_O), ('U', AA_U), ('B', AA_B), ('J', AA_J), ('Z', AA_Z),
-                ('X', AA_X), ('*', AA_Term), ('-', AA_Gap)]
+                ('X', AA_X), ('*', AA_Term), ('-', AA_Gap),
+            ]
             @test convert(AminoAcid, c) === convert(AminoAcid, lowercase(c)) == AminoAcid(c) === aa
             @test Char(aa) === c
         end
@@ -424,9 +433,9 @@ end
     end
 
     @testset "stringbyte" begin
-     	@test all(alphabet(AminoAcid)) do i
-     		UInt8(Char(i)) == stringbyte(i)
-     	end
+        @test all(alphabet(AminoAcid)) do i
+            UInt8(Char(i)) == stringbyte(i)
+        end
     end
 
     @testset "isvalid" begin
@@ -441,11 +450,13 @@ end
 
     @testset "Logic operations and Order" begin
         @test ~RNA_Gap === RNA_N
-        @test ~RNA_N   === RNA_Gap
+        @test ~RNA_N === RNA_Gap
         @test RNA_A | RNA_C === RNA_M
         @test RNA_A & RNA_C === RNA_Gap
-        @test (AA_A < AA_R < AA_N < AA_V < AA_O < AA_U <
-               AA_B < AA_J < AA_Z < AA_X < AA_Term < AA_Gap)
+        @test (
+            AA_A < AA_R < AA_N < AA_V < AA_O < AA_U <
+                AA_B < AA_J < AA_Z < AA_X < AA_Term < AA_Gap
+        )
         @test !(AA_J < AA_B)
 
         @test gap(AminoAcid) === AA_Gap

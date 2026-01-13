@@ -24,359 +24,268 @@
 # bits of a byte.
 
 """
-An abstract nucleic acid type.
+    abstract type NucleicAcid
+
+The supertype of nucleic acids.
+
+See also: [`DNA`](@ref), [`RNA`](@ref)
 """
 abstract type NucleicAcid <: BioSymbol end
 
 """
-A deoxyribonucleic acid type.
+    primitive type DNA <: NucleicAcid
+
+An 8-bit `BioSymbol` representing a deoxyribonucleic acid nucleotide.
+The bitpatterns are guaranteed stable across minor released of `BioSymbol`s.
+The 16 possible values are:
+
+| Symbol | Bitpattern | Constant  | Meaning                    |
+| :----- | :--------- | :-------- | :------------------------- |
+| `'-'`  | `0000`     | `DNA_Gap` | Gap (none of the below)    |
+| `'A'`  | `0001`     | `DNA_A`   | A; Adenine                 |
+| `'C'`  | `0010`     | `DNA_C`   | C; Cytosine                |
+| `'G'`  | `0100`     | `DNA_G`   | G; Guanine                 |
+| `'T'`  | `1000`     | `DNA_T`   | T; Thymine                 |
+| `'M'`  | `0011`     | `DNA_M`   | A or C                     |
+| `'R'`  | `0101`     | `DNA_R`   | A or G                     |
+| `'W'`  | `1001`     | `DNA_W`   | A or T                     |
+| `'S'`  | `0110`     | `DNA_S`   | C or G                     |
+| `'Y'`  | `1010`     | `DNA_Y`   | C or T                     |
+| `'K'`  | `1100`     | `DNA_K`   | G or T                     |
+| `'V'`  | `0111`     | `DNA_V`   | A or C or G; not T         |
+| `'H'`  | `1011`     | `DNA_H`   | A or C or T; not G         |
+| `'D'`  | `1101`     | `DNA_D`   | A or G or T; not C         |
+| `'B'`  | `1110`     | `DNA_B`   | C or G or T; not A         |
+| `'N'`  | `1111`     | `DNA_N`   | A or C or G or T           |
+
+# Examples
+```jldoctest
+julia> reinterpret(UInt8, DNA_S) == 0b0110
+true
+
+julia> Char(DNA_V) == 'V'
+true
+
+julia> isambiguous(DNA_G)
+false
+
+julia> complement(DNA_B)
+DNA_V
+```
+
+See also: [`RNA`](@ref)
 """
 primitive type DNA <: NucleicAcid 8 end
 
 """
-A ribonucleic acid type.
+    primitive type RNA <: NucleicAcid
+
+An 8-bit `BioSymbol` representing a ribonucleic acid nucleotide.
+
+`RNA` has equivalent values as `DNA`, using the same bitpatterns.
+Its constants uses the `RNA` prefix, e.g. `RNA_W`.
+It uses `RNA_U` (char `'U'`) (uracil) instead of `DNA_T` (thymine).
+
+# Examples
+```jldoctest
+julia> reinterpret(UInt8, RNA_U) === reinterpret(UInt8, DNA_T)
+true
+
+julia> reinterpret(UInt8, RNA_S) === reinterpret(UInt8, DNA_S)
+true
+```
+See also: [`DNA`](@ref)
 """
 primitive type RNA <: NucleicAcid 8 end
 
-prefix(::DNA) = "DNA"
-prefix(::RNA) = "RNA"
-type_text(x::NucleicAcid) = prefix(x)
-isterm(symbol::NucleicAcid) = false
-encoded_data_eltype(::Type{DNA}) = UInt8
-encoded_data_eltype(::Type{RNA}) = UInt8
+const (DNA_TO_BYTE, BYTE_TO_DNA) = let
+    dna_to_byte = fill(0x80, 16)
+    byte_to_dna = fill(0x80, 256)
 
+    for (char, doc, bits) in [
+            ('-', "DNA Gap", 0b0000),
+            ('A', "DNA Adenine", 0b0001),
+            ('C', "DNA Cytosine", 0b0010),
+            ('G', "DNA Guanine", 0b0100),
+            ('T', "DNA Thymine", 0b1000),
+            ('M', "DNA Adenine or Cytosine", 0b0011),
+            ('R', "DNA Adenine or Guanine", 0b0101),
+            ('W', "DNA Adenine or Thymine", 0b1001),
+            ('S', "DNA Cytosine or Guanine", 0b0110),
+            ('Y', "DNA Cytosine or Thymine", 0b1010),
+            ('K', "DNA Guanine or Thymine", 0b1100),
+            ('V', "DNA Adenine, Cytosine or Guanine", 0b0111),
+            ('H', "DNA Adenine, Cytosine or Thymine", 0b1011),
+            ('D', "DNA Adenine, Guanine or Thymine", 0b1101),
+            ('B', "DNA Cytosine, Guanine or Thymine", 0b1110),
+            ('N', "DNA Adenine, Cytosine, Guanine or Thymine", 0b1111),
+        ]
 
-# Conversion from/to compatible types
-# ---------------------------
+        var = Symbol("DNA_", char != '-' ? char : "Gap")
+
+        @eval begin
+            @doc $(doc) const $(var) = reinterpret(DNA, $(bits))
+        end
+
+        byte_to_dna[Int(char + 1)] = bits
+        byte_to_dna[Int(lowercase(char)) + 1] = bits
+        dna_to_byte[bits + 1] = UInt8(char)
+    end
+    (Tuple(dna_to_byte), Tuple(byte_to_dna))
+end
+
+const (RNA_TO_BYTE, BYTE_TO_RNA) = let
+    rna_to_byte = fill(0x80, 16)
+    byte_to_rna = fill(0x80, 256)
+
+    for (char, doc, dna) in [
+            ('-', "RNA Gap", DNA_Gap),
+            ('A', "RNA Adenine", DNA_A),
+            ('C', "RNA Cytosine", DNA_C),
+            ('G', "RNA Guanine", DNA_G),
+            ('U', "RNA Uracil", DNA_T),
+            ('M', "RNA Adenine or Cytosine", DNA_M),
+            ('R', "RNA Adenine or Guanine", DNA_R),
+            ('W', "RNA Adenine or Uracil", DNA_W),
+            ('S', "RNA Cytosine or Guanine", DNA_S),
+            ('Y', "RNA Cytosine or Uracil", DNA_Y),
+            ('K', "RNA Guanine or Uracil", DNA_K),
+            ('V', "RNA Adenine, Cytosine or Guanine", DNA_V),
+            ('H', "RNA Adenine, Cytosine or Uracil", DNA_H),
+            ('D', "RNA Adenine, Guanine or Uracil", DNA_D),
+            ('B', "RNA Cytosine, Guanine or Uracil", DNA_B),
+            ('N', "RNA Adenine, Cytosine, Guanine or Uracil", DNA_N),
+        ]
+
+        var = Symbol("RNA_", char != '-' ? char : "Gap")
+        bits = reinterpret(UInt8, dna)
+
+        @eval begin
+            @doc $(doc) const $(var) = reinterpret(RNA, $(bits))
+        end
+
+        byte_to_rna[(Int(char) + 1)] = reinterpret(UInt8, bits)
+        byte_to_rna[(Int(lowercase(char)) + 1)] = bits
+        rna_to_byte[bits + 1] = UInt8(char)
+    end
+    (Tuple(rna_to_byte), Tuple(byte_to_rna))
+end
 
 Base.convert(::Type{DNA}, nt::RNA) = reinterpret(DNA, nt)
 DNA(nt::RNA) = convert(DNA, nt)
 Base.convert(::Type{RNA}, nt::DNA) = reinterpret(RNA, nt)
 RNA(nt::DNA) = convert(RNA, nt)
 
+stringbyte(x::DNA) = DNA_TO_BYTE[reinterpret(UInt8, x) + 1]
+stringbyte(x::RNA) = RNA_TO_BYTE[reinterpret(UInt8, x) + 1]
 
 # Conversion from/to characters
 # -----------------------------
 
-function Base.convert(::Type{DNA}, c::Char)
-    if c > '\uff'
-        throw(InexactError(:convert, DNA, repr(c)))
-    end
-    @inbounds dna = char_to_dna[convert(Int, c) + 1]
-    if !isvalid(DNA, dna)
-        throw(InexactError(:convert, DNA, repr(c)))
-    end
-    return encode(DNA, dna)
+function Base.tryparse(::Type{DNA}, c::Char)
+    u = reinterpret(UInt32, c)
+    u > 0xff && return nothing
+    encoding = @inbounds BYTE_TO_DNA[(u >> 24) + 1]
+    encoding == 0x80 && return nothing
+    return reinterpret(DNA, encoding)
 end
+
+function Base.parse(::Type{DNA}, c::Char)
+    return @something tryparse(DNA, c) throw(ArgumentError("Cannot parse to DNA"))
+end
+
+function Base.convert(::Type{DNA}, c::Char)
+    return @something tryparse(DNA, c) throw(InexactError(:convert, DNA, c))
+end
+
 DNA(c::Char) = convert(DNA, c)
 
-function Base.convert(::Type{RNA}, c::Char)
-    if c > '\uff'
-        throw(InexactError(:convert, RNA, repr(c)))
-    end
-    @inbounds rna = char_to_rna[convert(Int, c) + 1]
-    if !isvalid(RNA, rna)
-        throw(InexactError(:convert, RNA, repr(c)))
-    end
-    return encode(RNA, rna)
+function Base.tryparse(::Type{RNA}, c::Char)
+    u = reinterpret(UInt32, c)
+    u > 0xff && return nothing
+    encoding = @inbounds BYTE_TO_RNA[(u >> 24) + 1]
+    encoding == 0x80 && return nothing
+    return reinterpret(RNA, encoding)
 end
+
+function Base.parse(::Type{RNA}, c::Char)
+    return @something tryparse(RNA, c) throw(ArgumentError("Cannot parse to RNA"))
+end
+
+function Base.convert(::Type{RNA}, c::Char)
+    return @something tryparse(RNA, c) throw(InexactError(:convert, RNA, c))
+end
+
 RNA(c::Char) = convert(RNA, c)
 
 function Base.convert(::Type{Char}, nt::DNA)
-    return dna_to_char[encoded_data(nt) + 1]
+    # NB: Not inbounds, because users can make invalid DNA without
+    # invoking unsafe functions (such as reinterpret)
+    byte = DNA_TO_BYTE[reinterpret(UInt8, nt) + 1]
+    return reinterpret(Char, (byte % UInt32) << 24)
 end
 
 Base.Char(nt::DNA) = convert(Char, nt)
 
 function Base.convert(::Type{Char}, nt::RNA)
-    return rna_to_char[encoded_data(nt) + 1]
+    # NB: Not inbounds, because users can make invalid RNA without
+    # invoking unsafe functions (such as reinterpret)
+    byte = RNA_TO_BYTE[reinterpret(UInt8, nt) + 1]
+    return reinterpret(Char, (byte % UInt32) << 24)
 end
 
 Base.Char(nt::RNA) = convert(Char, nt)
-
-
-# Encoding of DNA and RNA NucleicAcids
-# ------------------------------------
-
-"""
-Lookup table used for converting characters to DNA symbol values
-
-The provided `convert` method should be used rather than this table, but you can
-use it if you insist and know what your are doing.
-
-!!! note
-    The array is indexed by converting a character to an integer. When indexed, it
-    returns a UInt8 with the bit pattern on the corresponding nucleic acid.
-    The `convert(DNA, x)` method does this for you.
-
-!!! warning
-    If you index this array with a character that is greater than '\uff', then
-    you will get a bounds error. The `convert(DNA, x)` method checks such things
-    to avoid this for you.
-
-!!! warning
-    If you index this array with a character that does not have a corresonding
-    DNA symbol, then you get a byte with the bit pattern `0x80`, which is an
-    invalid DNA symbol and will be of no use to you. The `convert(DNA, x)`
-    checks such things for you and throws an exception gracefully if such a
-    situation arises.
-"""
-const char_to_dna = [0x80 for _ in 0x00:0xff]
-
-"""
-Lookup table for converting DNA symbol values to characters
-
-The provided `convert` method should be used rather than this table, but you can
-use it if you insist and know what your are doing.
-
-!!! note
-    The array is indexed by reinterpreting a DNA symbol value as an UInt8.
-    When indexed, it returns the character corresponding to the symbol.
-    The `convert(Char, x::DNA)` method does this for you.
-
-!!! warning
-    If you index this array with an invalid DNA symbol, then you will hit a
-    bounds error. If you construct DNA symbols properly, then this scenario
-    should never occur.
-"""
-dna_to_char
-
-# Derived from "The DDBJ/ENA/GenBank Feature Table Definition"
-# §7.4.1 Nucleotide base code (IUPAC)
-# http://www.insdc.org/documents/feature_table.html#7.4.1
-const dna_to_char = let
-    chararray = Vector{Char}(undef, 16)
-    for (char, doc, bits) in [
-        ('-', "DNA Gap",                                   0b0000),
-        ('A', "DNA Adenine",                               0b0001),
-        ('C', "DNA Cytosine",                              0b0010),
-        ('G', "DNA Guanine",                               0b0100),
-        ('T', "DNA Thymine",                               0b1000),
-        ('M', "DNA Adenine or Cytosine",                   0b0011),
-        ('R', "DNA Adenine or Guanine",                    0b0101),
-        ('W', "DNA Adenine or Thymine",                    0b1001),
-        ('S', "DNA Cytosine or Guanine",                   0b0110),
-        ('Y', "DNA Cytosine or Thymine",                   0b1010),
-        ('K', "DNA Guanine or Thymine",                    0b1100),
-        ('V', "DNA Adenine, Cytosine or Guanine",          0b0111),
-        ('H', "DNA Adenine, Cytosine or Thymine",          0b1011),
-        ('D', "DNA Adenine, Guanine or Thymine",           0b1101),
-        ('B', "DNA Cytosine, Guanine or Thymine",          0b1110),
-        ('N', "DNA Adenine, Cytosine, Guanine or Thymine", 0b1111)]
-        var = Symbol("DNA_", char != '-' ? char : "Gap")
-        @eval begin
-            @doc $(doc) const $(var) = encode(DNA, $(bits))
-            char_to_dna[$(convert(Int, char) + 1)] = char_to_dna[$(convert(Int, lowercase(char)) + 1)] = $(bits)
-            $(chararray)[$(convert(Int, bits) + 1)] = $(char)
-        end
-    end
-    Tuple(chararray)
-end
-
-@eval function alphabet(::Type{DNA})
-    return $(tuple([encode(DNA, x) for x in 0b0000:0b1111]...))
-end
-
-"""
-    alphabet(DNA)
-
-Get all symbols of `DNA` in sorted order.
-
-Examples
---------
-
-```jldoctest
-julia> alphabet(DNA)
-(DNA_Gap, DNA_A, DNA_C, DNA_M, DNA_G, DNA_R, DNA_S, DNA_V, DNA_T, DNA_W, DNA_Y, DNA_H, DNA_K, DNA_D, DNA_B, DNA_N)
-
-julia> issorted(alphabet(DNA))
-true
-
-```
-"""
-alphabet(::Type{DNA})
-
-"""
-    ACGT
-
-Unambiguous DNA.
-
-Examples
---------
-
-```jldoctest
-julia> ACGT
-(DNA_A, DNA_C, DNA_G, DNA_T)
-
-```
-"""
-const ACGT = (DNA_A, DNA_C, DNA_G, DNA_T)
-
-"""
-    ACGTN
-
-Unambiguous DNA and `DNA_N`.
-
-Examples
---------
-
-```jldoctest
-julia> ACGTN
-(DNA_A, DNA_C, DNA_G, DNA_T, DNA_N)
-
-```
-"""
-const ACGTN = (DNA_A, DNA_C, DNA_G, DNA_T, DNA_N)
-
-"""
-Lookup table used for converting characters to RNA symbol values
-
-The provided `convert` method should be used rather than this table, but you can
-use it if you insist and know what your are doing.
-
-!!! note
-    The array is indexed by converting a character to an integer. When indexed, it
-    returns a UInt8 with the bit pattern on the corresponding nucleic acid.
-    The `convert(RNA, x)` method does this for you.
-
-!!! warning
-    If you index this array with a character that is greater than '\uff', then
-    you will get a bounds error. The `convert(RNA, x)` method checks such things
-    to avoid this for you.
-
-!!! warning
-    If you index this array with a character that does not have a corresonding
-    RNA symbol, then you get a byte with the bit pattern `0x80`, which is an
-    invalid RNA symbol and will be of no use to you. The `convert(RNA, x)`
-    checks such things for you and throws an exception gracefully if such a
-    situation arises.
-"""
-const char_to_rna = [0x80 for _ in 0x00:0xff]
-
-"""
-Lookup table for converting RNA symbol values to characters
-
-The provided `convert` method should be used rather than this table, but you can
-use it if you insist and know what your are doing.
-
-!!! note
-    The array is indexed by reinterpreting a RNA symbol value as an UInt8.
-    When indexed, it returns the character corresponding to the symbol.
-    The `convert(Char, x::RNA)` method does this for you.
-
-!!! warning
-    If you index this array with an invalid RNA symbol, then you will hit a
-    bounds error. If you construct RNA symbols properly, then this scenario
-    should never occur.
-"""
-rna_to_char
-
-
-const rna_to_char = let
-    chararray = Vector{Char}(undef, 16)
-    for (char, doc, dna) in [
-        ('-', "RNA Gap",                                  DNA_Gap),
-        ('A', "RNA Adenine",                              DNA_A  ),
-        ('C', "RNA Cytosine",                             DNA_C  ),
-        ('G', "RNA Guanine",                              DNA_G  ),
-        ('U', "RNA Uracil",                               DNA_T  ),
-        ('M', "RNA Adenine or Cytosine",                  DNA_M  ),
-        ('R', "RNA Adenine or Guanine",                   DNA_R  ),
-        ('W', "RNA Adenine or Uracil",                    DNA_W  ),
-        ('S', "RNA Cytosine or Guanine",                  DNA_S  ),
-        ('Y', "RNA Cytosine or Uracil",                   DNA_Y  ),
-        ('K', "RNA Guanine or Uracil",                    DNA_K  ),
-        ('V', "RNA Adenine, Cytosine or Guanine",         DNA_V  ),
-        ('H', "RNA Adenine, Cytosine or Uracil",          DNA_H  ),
-        ('D', "RNA Adenine, Guanine or Uracil",           DNA_D  ),
-        ('B', "RNA Cytosine, Guanine or Uracil",          DNA_B  ),
-        ('N', "RNA Adenine, Cytosine, Guanine or Uracil", DNA_N  )]
-        var = Symbol("RNA_", char != '-' ? char : "Gap")
-        @eval begin
-            @doc $(doc) const $(var) = reinterpret(RNA, $(dna))
-            char_to_rna[$(convert(Int, char) + 1)] = char_to_rna[$(convert(Int, lowercase(char) + 1))] = reinterpret(UInt8, $(dna))
-            $(chararray)[$(encoded_data(dna) + 1)] = $(char)
-        end
-    end
-    Tuple(chararray)
-end
-
-@eval function alphabet(::Type{RNA})
-    return $(tuple([encode(RNA, x) for x in 0b0000:0b1111]...))
-end
-
-"""
-    alphabet(RNA)
-
-Get all symbols of `RNA` in sorted order.
-
-Examples
---------
-
-```jldoctest
-julia> alphabet(RNA)
-(RNA_Gap, RNA_A, RNA_C, RNA_M, RNA_G, RNA_R, RNA_S, RNA_V, RNA_U, RNA_W, RNA_Y, RNA_H, RNA_K, RNA_D, RNA_B, RNA_N)
-
-julia> issorted(alphabet(RNA))
-true
-
-```
-"""
-alphabet(::Type{RNA})
-
-"""
-    ACGU
-
-Unambiguous RNA.
-
-Examples
---------
-
-```jldoctest
-julia> ACGU
-(RNA_A, RNA_C, RNA_G, RNA_U)
-
-```
-"""
-const ACGU = (RNA_A, RNA_C, RNA_G, RNA_U)
-
-"""
-    ACGUN
-
-Unambiguous RNA and `RNA_N`.
-
-Examples
---------
-
-```jldoctest
-julia> ACGUN
-(RNA_A, RNA_C, RNA_G, RNA_U, RNA_N)
-
-```
-"""
-const ACGUN = (RNA_A, RNA_C, RNA_G, RNA_U, RNA_N)
 
 gap(::Type{DNA}) = DNA_Gap
 gap(::Type{RNA}) = RNA_Gap
 
 """
-    isGC(nt::NucleicAcid)
+    isGC(nt::NucleicAcid)::Bool
 
 Test if `nt` is surely either guanine or cytosine.
+
+# Examples
+```jldoctest
+julia> isGC(RNA_C)
+true
+
+julia> isGC(DNA_S) # C or G
+true
+
+julia> isGC(RNA_B) # C, G or U
+false
+
+julia> isGC(DNA_Gap) # C, G or U
+false
+```
 """
-function isGC(nt::NucleicAcid)
-    bits = encoded_data(nt)
-    return bits != 0 && (bits & 0b1001) == 0
+function isGC(nt::Union{DNA, RNA})
+    bits = reinterpret(UInt8, nt)
+    return !iszero(bits) & iszero(bits & 0b1001)
 end
 
 """
-    ispurine(nt::NucleicAcid)
+    ispurine(nt::NucleicAcid)::Bool
 
 Test if `nt` is surely a purine.
+
+```jldoctest
+julia> ispurine(RNA_C)
+true
+
+julia> ispurine(DNA_S) # C or G
+false
+
+julia> ispurine(RNA_R) # C, or U
+true
+
+julia> ispurine(DNA_N) # A, C, G or T
+false
+```
 """
-@inline function ispurine(nt::NucleicAcid)
-    bits = encoded_data(nt)
-    return bits != 0 && (bits & 0b1010) == 0
+function ispurine(nt::Union{DNA, RNA})
+    bits = reinterpret(UInt8, nt)
+    return !iszero(bits) & iszero(bits & 0b1010)
 end
 
 """
@@ -384,28 +293,52 @@ end
 
 Test if `nt` is surely a pyrimidine.
 """
-@inline function ispyrimidine(nt::NucleicAcid)
-    bits = encoded_data(nt)
-    return bits != 0 && (bits & 0b0101) == 0
+function ispyrimidine(nt::NucleicAcid)
+    bits = reinterpret(UInt8, nt)
+    return !iszero(bits) & iszero(bits & 0b0101)
 end
 
 """
-    isambiguous(nt::NucleicAcid)
+    isambiguous(nt::NucleicAcid)::Bool
 
-Test if `nt` is an ambiguous nucleotide.
+Test if `nt` is an IUPAC ambiguous nucleotide.
+
+# Examples
+```jldoctest
+julia> isambiguous(RNA_Gap)
+false
+
+julia> isambiguous(DNA_G)
+false
+
+isambiguous(DNA_W)
+true
+
+isambiguous(DNA_N)
+true
+```
 """
-@inline function isambiguous(nt::NucleicAcid)
-    return count_ones(nt) > 1
-end
+isambiguous(nt::Union{DNA, RNA}) = count_ones(reinterpret(UInt8, nt)) > 1
 
 """
-    iscertain(nt::NucleicAcid)
+    iscertain(nt::NucleicAcid)::Bool
 
-Test if `nt` is a non-ambiguous nucleotide e.g. ACGT.
+Test is `nt` is not a gap, and not an ambiguous nucleotide.
+For DNA and RNA, that is A, C, G and T / U.
+
+# Examples
+```jldoctest
+julia> iscertain(RNA_Gap)
+false
+
+julia> iscertain(DNA_T)
+true
+
+julia> iscertain(RNA_W)
+false
+```
 """
-@inline function iscertain(nt::NucleicAcid)
-    return count_ones(nt) == 1
-end
+iscertain(nt::Union{DNA, RNA}) = count_ones(reinterpret(UInt8, nt)) == 1
 
 """
     complement(nt::NucleicAcid)
@@ -414,8 +347,7 @@ Return the complementary nucleotide of `nt`.
 
 This function returns the union of all possible complementary nucleotides.
 
-Examples
---------
+# Examples
 
 ```jldoctest
 julia> complement(DNA_A)
@@ -424,70 +356,27 @@ DNA_T
 julia> complement(DNA_N)
 DNA_N
 
-julia> complement(RNA_U)
-RNA_A
-
+julia> complement(RNA_D)
+RNA_C
 ```
 """
 function complement(nt::Union{DNA, RNA})
     # This is essentially a lookup table of 16 x 4 bits.
     # It's the concatenation of the bitpatterns of the nucleotides,
     # in order, complemented.
-    u64 = 0xf7b3d591e6a2c480 >>> ((4 * encoded_data(nt)) & 63)
-    reinterpret(typeof(nt), (u64 % UInt8) & 0x0f)
+    u64 = 0xf7b3d591e6a2c480 >>> ((4 * reinterpret(UInt8, nt)) & 63)
+    return reinterpret(typeof(nt), (u64 % UInt8) & 0x0f)
 end
 
-function Base.isvalid(::Type{T}, x::Integer) where T <: NucleicAcid
-    return 0 ≤ x < 16
+compatbits(nt::Union{DNA, RNA}) = reinterpret(UInt8, nt)
+
+
+# Comparisons
+# -----------------------------
+function Base.isless(x::Union{DNA, RNA}, y::Union{DNA, RNA})
+    return reinterpret(UInt8, x) < reinterpret(UInt8, y)
 end
 
-function Base.isvalid(nt::NucleicAcid)
-    return encoded_data(nt) ≤ 0b1111
-end
-
-function Base.:~(x::N) where N <: NucleicAcid
-    return encode(N, encoded_data(x) ⊻ 0b1111)
-end
-
-function Base.:|(x::N, y::N) where N <: NucleicAcid
-    return encode(N, encoded_data(x) | encoded_data(y))
-end
-
-function Base.:&(x::N, y::N) where N <: NucleicAcid
-    return encode(N, encoded_data(x) & encoded_data(y))
-end
-
-
-"""
-    compatbits(nt::NucleicAcid)
-
-Return the compatibility bits of `nt` as `UInt8`.
-The resulting `UInt8` has the lower four bits set
-if `nt` is compatible with `A`, `C`, `G` and `T/U`, respectively.
-
-Hence, `RNA_Gap` is `0x00` (not compatible with any nucleotide),
-and `DNA_W` is `0x09` (compatible with `A` and `T`)
-
-Examples
---------
-
-```jldoctest
-julia> compatbits(DNA_A)
-0x01
-
-julia> compatbits(DNA_C)
-0x02
-
-julia> compatbits(DNA_N)
-0x0f
-
-julia> compatbits(DNA_W)
-0x09
-
-julia> compatbits(RNA_Gap)
-0x00
-```
-"""
-@inline function compatbits(nt::NucleicAcid)
-    return encoded_data(nt)
+function Base.cmp(x::Union{DNA, RNA}, y::Union{DNA, RNA})
+    return cmp(reinterpret(UInt8, x), reinterpret(UInt8, y))
 end
